@@ -1,0 +1,95 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { supabase } from '../lib/supabase'
+import { must, useAsync } from '../lib/useAsync'
+import { useRefData } from '../lib/refData'
+import { formatRSD, fromPara, parseAmount, toPara } from '../lib/money'
+import { isoDate } from '../lib/dates'
+import { PageHeader } from '../layout/PageHeader'
+import { ErrorText, SelectField, TextField } from '../layout/Field'
+import { billStatus } from './status'
+import { getBill } from './api'
+import { Spinner } from '../layout/Spinner'
+
+type Payee = { id: number; name: string; default_category_id: number | null; default_location_id: number | null }
+const EXCLUDED_KINDS = ['prihod', 'interni']
+
+export function BillForm() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const ref = useRefData()
+  const payees = useAsync(async () => must(await supabase.from('payees').select('id, name, default_category_id, default_location_id')
+    .is('deleted_at', null).order('name')) as Payee[], [])
+  const [f, setF] = useState({ payee_id: '', category_id: '', location_id: '', month: isoDate(new Date()).slice(0, 7),
+    amount_due: '', amount_paid: '', due_on: '', paid_on: '', note: '' })
+  const [error, setError] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(!id)
+
+  useEffect(() => {
+    if (!id) return
+    getBill(Number(id)).then((b) => { setLoaded(true); setF({
+      payee_id: b.payee_id?.toString() ?? '', category_id: String(b.category_id), location_id: String(b.location_id),
+      month: b.period.slice(0, 7), amount_due: b.amount_due ? formatRSD(toPara(b.amount_due)) : '',
+      amount_paid: b.amount_paid ? formatRSD(toPara(b.amount_paid)) : '', due_on: b.due_on ?? '', paid_on: b.paid_on ?? '', note: b.note ?? '',
+    }) }).catch((e) => setError(e.message))
+  }, [id])
+
+  function pickPayee(value: string) {
+    const p = payees.data?.find((x) => x.id === Number(value))
+    setF((s) => ({ ...s, payee_id: value,
+      category_id: p?.default_category_id ? String(p.default_category_id) : s.category_id,
+      location_id: p?.default_location_id ? String(p.default_location_id) : s.location_id }))
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault(); setError(null)
+    let due: number | null = null, paid: number | null = null
+    try {
+      due = f.amount_due ? parseAmount(f.amount_due).para : null
+      paid = f.amount_paid ? parseAmount(f.amount_paid).para : null
+    } catch (err) { setError((err as Error).message); return }
+    if (!f.category_id || !f.location_id) { setError('Izaberite kategoriju i lokaciju.'); return }
+    const row = {
+      payee_id: f.payee_id ? Number(f.payee_id) : null, category_id: Number(f.category_id), location_id: Number(f.location_id),
+      period: `${f.month}-01`, amount_due: due === null ? null : fromPara(due), amount_paid: paid === null ? null : fromPara(paid),
+      due_on: f.due_on || null, paid_on: f.paid_on || (paid ? isoDate(new Date()) : null), note: f.note || null,
+      status: billStatus(due, paid),
+    }
+    const res = id ? await supabase.from('bills').update(row).eq('id', Number(id)) : await supabase.from('bills').insert({ ...row, source: 'rucno' })
+    if (res.error) { setError(res.error.message); return }
+    navigate(`/racuni?mesec=${f.month}`)
+  }
+
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  if (!loaded) return <Spinner />
+  return (
+    <>
+      <PageHeader title={id ? 'Izmena računa' : 'Nov račun'} />
+      <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-2">
+        <SelectField label="Primalac" value={f.payee_id} onChange={(e) => pickPayee(e.target.value)}>
+          <option value="">—</option>
+          {payees.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </SelectField>
+        <SelectField label="Kategorija" value={f.category_id} onChange={set('category_id')} required>
+          <option value="">—</option>
+          {ref.data?.categories.filter((c) => !EXCLUDED_KINDS.includes(c.kind)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </SelectField>
+        <SelectField label="Lokacija" value={f.location_id} onChange={set('location_id')} required>
+          <option value="">—</option>
+          {ref.data?.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+        </SelectField>
+        <TextField label="Mesec" type="month" required value={f.month} onChange={set('month')} />
+        <TextField label="Zaduženje" inputMode="decimal" placeholder="npr. 4.549,00" value={f.amount_due} onChange={set('amount_due')} />
+        <TextField label="Plaćeno" inputMode="decimal" value={f.amount_paid} onChange={set('amount_paid')} />
+        <TextField label="Rok" type="date" value={f.due_on} onChange={set('due_on')} />
+        <TextField label="Datum plaćanja" type="date" value={f.paid_on} onChange={set('paid_on')} />
+        <div className="sm:col-span-2"><TextField label="Napomena" value={f.note} onChange={set('note')} /></div>
+        <div className="flex gap-2 sm:col-span-2">
+          <button type="submit" className="btn-primary">Sačuvaj</button>
+          <button type="button" className="btn-ghost" onClick={() => navigate(-1)}>Otkaži</button>
+        </div>
+        <ErrorText error={error} />
+      </form>
+    </>
+  )
+}

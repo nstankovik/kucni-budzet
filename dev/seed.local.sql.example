@@ -1,0 +1,23 @@
+-- OBRAZAC (izmišljene vrednosti). Kopirati u dev/seed.local.sql i upisati prave podatke; dev/seed.local.sql je u .gitignore.
+-- Linije "-- licno: <reč>" navode reči koje NE smeju postojati u migracijama (test u supabase/tests/schema.test.ts).
+-- licno: Primer Poslodavac
+-- licno: Petar Petrović
+
+insert into bank_accounts (number, currency, label) values
+  ('000-0000000000000-00', 'RSD', 'Banka dinarski'),
+  ('000000000000000000', 'EUR', 'Banka devizni');
+
+insert into cards (last4, brand, holder_name, default_location_id) values
+  ('6429', 'Mastercard', 'Vlasnik 1', 1),
+  ('1682', 'Dina', 'Vlasnik 2', 2);
+
+insert into payees (name, account_number, default_category_id, default_location_id)
+select 'Stambena zajednica (primer)', '000-0000000000000-00', id, 1 from categories where name = 'Održavanje zgrade';
+
+insert into rules (pattern, merchant, category_id, location_id, priority, source)
+select r.pattern, r.merchant, c.id, r.loc, 5, 'seed'
+from (values
+  ('PRIMER POSLODAVAC', 'Poslodavac', 'Plata', null::smallint),
+  ('GLAVNA 1\s+VALJEVO', 'Bankomat', 'Gotovina (bankomat)', null),
+  ('Petar Petrović', null, 'Prenosi članovima porodice', null)
+) as r(pattern, merchant, cat, loc) join categories c on c.name = r.cat;

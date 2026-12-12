@@ -1,0 +1,19 @@
+{
+  "name": "kucni-budzet",
+  "private": true,
+  "type": "module",
+  "workspaces": ["app", "supabase", "dev", "e2e"],
+  "scripts": {
+    "dev:setup": "bash dev/setup.sh",
+    "dev:start": "bash dev/start.sh",
+    "dev:stop": "bash dev/stop.sh",
+    "test:dev": "npm run test -w dev",
+    "test:db": "npm run test -w supabase",
+    "test": "npm run test -w app",
+    "test:golden": "npm run test:golden -w app",
+    "e2e": "npm run e2e -w e2e",
+    "typecheck": "npm run typecheck -w app",
+    "lint": "npm run lint -w app",
+    "build": "npm run build -w app"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "@kb/supabase",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "devDependencies": { "pg": "^8.13.1", "@types/pg": "^8.11.10", "vitest": "5.1.2", "dotenv": "^16.4.5" }
+}

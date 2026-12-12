@@ -1,0 +1,15 @@
+.env
+.env.*
+__pycache__/
+data/
+dev/.env.local
+dev/bin/
+dev/logs/
+dev/seed.local.sql
+dist/
+node_modules/
+!*.example
+!dev/.env.local.example
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/
