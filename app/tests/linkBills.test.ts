@@ -28,3 +28,14 @@ describe('linkBills', () => {
     expect([...r.values()]).toEqual([5])
   })
 })
+
+describe('linkBills po pozivu na broj', () => {
+  it('povezuje račun sa uplatom koja nosi istu referencu, bez obzira na kategoriju', () => {
+    const r = linkBills([bill({ ref: '1000169926249788673', category_id: 5 })], [tx({ id: 9, category_id: 77, date: '2026-04-25', text: 'EPS Referenca 1000169926249788673' })])
+    expect(r).toEqual(new Map([['b', 9]]))
+  })
+  it('referenca ima prednost kada iznos ima više kandidata', () => {
+    const r = linkBills([bill({ ref: '4455667788' })], [tx({ id: 1 }), tx({ id: 2, text: 'poziv 4455667788' })])
+    expect(r).toEqual(new Map([['b', 2]]))
+  })
+})

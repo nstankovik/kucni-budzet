@@ -12,12 +12,18 @@ export function ReportTable({ report, onDrill }: { report: Report; onDrill: (cat
   const single = P === 'YTD' // za YTD prvi blok je već YTD, pa se drugi ne ponavlja
   const curCls = single || tab === 'cur' ? '' : 'hidden lg:table-cell'
   const ytdCls = single ? 'hidden' : tab === 'ytd' ? '' : 'hidden lg:table-cell'
+  const hasPm = !!report.periods.pm
+  const PM = P === 'QTD' ? 'PQ' : 'PM'
   const cells = (c: Cols, goodWhenUp: boolean, first?: React.ReactNode) => (
     <>
       <td className={`num p-2 text-right ${curCls}`}>{first ?? formatRSD(c.cur)}</td>
       <td className={`num p-2 text-right text-slate-500 ${curCls}`}>{formatRSD(c.py)}</td>
       <td className={`num p-2 text-right ${curCls}`}>{formatRSD(c.delta)}</td>
       <td className={`num p-2 text-right ${curCls}`}><Delta pct={c.deltaPct} goodWhenUp={goodWhenUp} /></td>
+      {hasPm && <>
+        <td className={`num p-2 text-right text-slate-500 ${curCls}`}>{formatRSD(c.pm)}</td>
+        <td className={`num p-2 text-right ${curCls}`}><Delta pct={c.pmDeltaPct} goodWhenUp={goodWhenUp} /></td>
+      </>}
       <td className={`num p-2 text-right ${ytdCls}`}>{formatRSD(c.ytd)}</td>
       <td className={`num p-2 text-right text-slate-500 ${ytdCls}`}>{formatRSD(c.ytdPy)}</td>
       <td className={`num p-2 text-right ${ytdCls}`}>{formatRSD(c.ytdDelta)}</td>
@@ -41,7 +47,7 @@ export function ReportTable({ report, onDrill }: { report: Report; onDrill: (cat
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="p-2 text-left">Stavka</th>
-              {[P, `${P} PY`, 'Δ', 'Δ %'].map((h, i) => <th key={`c${i}`} className={`p-2 text-right ${curCls}`}>{h}</th>)}
+              {[P, `${P} PY`, 'Δ', 'Δ %', ...(hasPm ? [PM, `Δ % ${PM}`] : [])].map((h, i) => <th key={`c${i}`} className={`p-2 text-right ${curCls}`}>{h}</th>)}
               {['YTD', 'YTD PY', 'Δ', 'Δ %'].map((h, i) => <th key={`y${i}`} className={`p-2 text-right ${ytdCls}`}>{h}</th>)}
             </tr>
           </thead>
@@ -76,7 +82,7 @@ export function ReportTable({ report, onDrill }: { report: Report; onDrill: (cat
               <tr className="text-slate-600">
                 <td className="p-2">Stopa štednje</td>
                 <td className={`num p-2 text-right ${curCls}`}>{pctText(t.savingsRate.cur)}</td><td className={`num p-2 text-right ${curCls}`}>{pctText(t.savingsRate.py)}</td>
-                <td className={curCls} /><td className={curCls} />
+                <td className={curCls} /><td className={curCls} />{hasPm && <><td className={curCls} /><td className={curCls} /></>}
                 <td className={`num p-2 text-right ${ytdCls}`}>{pctText(t.savingsRate.ytd)}</td><td className={`num p-2 text-right ${ytdCls}`}>{pctText(t.savingsRate.ytdPy)}</td>
                 <td className={ytdCls} /><td className={ytdCls} />
               </tr>

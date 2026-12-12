@@ -57,3 +57,16 @@ describe('findMatches', () => {
     expect(findMatches(tx({ kind: 'nalog', date: '2026-03-13', para: -353826, paraRsd: -353826 }), { categoryId: STRUJA }, ctx)).toEqual({ kind: 'none' })
   })
 })
+
+describe('findMatches po pozivu na broj', () => {
+  const bill = { id: 4, payee_id: null, category_id: 99, location_id: 2, period: '2026-03-01', paid_on: null, para: 681882, ref: '1000169926249788673' }
+  it('spaja račun čija se referenca nalazi u opisu uplate, i kad kategorija nije prepoznata', () => {
+    const ctx = { ...empty(), bills: [bill] }
+    expect(findMatches(tx({ kind: 'nalog', date: '2026-04-20', paraRsd: -681882, description: 'Promet robe i usluga. Referenca 1000169926249788673' }), {}, ctx))
+      .toEqual({ kind: 'match', target: { type: 'bill', id: 4, location_id: 2, category_id: 99 } })
+  })
+  it('ne spaja po referenci kada se iznos razlikuje', () => {
+    const ctx = { ...empty(), bills: [bill] }
+    expect(findMatches(tx({ kind: 'nalog', date: '2026-03-20', paraRsd: -700000, description: 'Referenca 1000169926249788673' }), {}, ctx)).toEqual({ kind: 'none' })
+  })
+})

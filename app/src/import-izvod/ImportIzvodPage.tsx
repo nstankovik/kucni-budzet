@@ -8,6 +8,8 @@ import { formatRSD } from '../lib/money'
 import { formatDate } from '../lib/dates'
 import { commitImport, prepareImport, type CommitSummary, type Review, type ReviewRow } from './commitImport'
 import { matchesFilter, ReviewTable, type Filter } from './ReviewTable'
+import { NewCardForm } from '../cards/newCard'
+import { unknownCards } from '../cards/cardRules'
 
 const FILTERS: [Filter, string][] = [['svi', 'Svi'], ['novo', 'Novo'], ['spojeno', 'Spojeno'], ['razvrstavanje', 'Za razvrstavanje'], ['lokacija', 'Proveri lokaciju'], ['postoji', 'Već postoji'], ['vise', 'Više kandidata']]
 
@@ -60,6 +62,13 @@ export function ImportIzvodPage() {
               ? <span className="rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-800">Zbir ✓</span>
               : <span className="rounded-full bg-red-50 px-3 py-1 font-medium text-red-800">Zbir ✗</span>}</div>
           </section>
+          {ref.data && unknownCards(review.rows).map(({ last4, count }) => (
+            <section key={last4} aria-label={`Nepoznata kartica …${last4}`} className="card mb-4 border-amber-200 bg-amber-50 p-4 text-sm">
+              <p className="mb-3 font-medium text-amber-900">Na izvodu je kartica …{last4} koje nema u aplikaciji ({count} {count === 1 ? 'stavka' : 'stavki'}). Dodajte je da bi se troškovi vodili po kartici.</p>
+              <NewCardForm compact last4={last4} existing={ref.data!.cards.map((c) => c.last4)} locations={ref.data!.locations}
+                onAdded={(c) => { void ref.reload(); setReview((r) => (r ? { ...r, rows: r.rows.map((row) => (row.t.card4 === c.last4 ? { ...row, card_id: c.id } : row)) } : r)) }} />
+            </section>
+          ))}
           {!review.totals.ok && (
             <p role="alert" className="card mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-800">
               Zbir se ne slaže: prethodno stanje i promet daju razliku od {formatRSD(review.totals.diff)} prema novom stanju. Izvod je verovatno nepotpun ili oštećen.

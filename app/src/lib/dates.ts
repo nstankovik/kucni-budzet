@@ -23,6 +23,19 @@ export function samePeriodPY(p: Period): Period {
   return { from: minusYear(p.from), to: minusYear(p.to) }
 }
 
+/** Prethodni period iste dužine (PM): prethodni mesec za MTD, prethodni kvartal za QTD. Za YTD nema smisla → null.
+ *  Ako se period završava poslednjim danom meseca, i prethodni se završava poslednjim danom; inače istim danom (ograničeno na kraj meseca). */
+export function previousPeriod(p: Period, kind: PeriodKind): Period | null {
+  if (kind === 'YTD') return null
+  const n = kind === 'MTD' ? 1 : 3
+  const from = day(p.from.getFullYear(), p.from.getMonth() - n, 1)
+  const ty = p.to.getFullYear(), tm = p.to.getMonth() - n
+  const endOfMonth = p.to.getDate() === daysIn(p.to.getFullYear(), p.to.getMonth())
+  const target = day(ty, tm, 1)
+  const last = daysIn(target.getFullYear(), target.getMonth())
+  return { from, to: day(target.getFullYear(), target.getMonth(), endOfMonth ? last : Math.min(p.to.getDate(), last)) }
+}
+
 /** Datum u obliku YYYY-MM-DD (lokalno vreme). */
 export const isoDate = (x: Date) => x.toLocaleDateString('sv-SE')
 

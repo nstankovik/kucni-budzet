@@ -66,8 +66,8 @@ export async function prepareImport(bytes: Uint8Array): Promise<Review> {
   const usedCheques = new Set((must(await supabase.from('transactions').select('cheque_id').not('cheque_id', 'is', null)) as { cheque_id: number }[]).map((r) => r.cheque_id))
   const cheques = (must(await supabase.from('cheques').select('id, number, category_id, location_id').is('deleted_at', null)) as { id: number; number: string; category_id: number | null; location_id: number | null }[])
     .filter((c) => !usedCheques.has(c.id))
-  const billRows = must(await supabase.from('bills').select('id, payee_id, category_id, location_id, period, paid_on, amount_due, amount_paid')
-    .is('deleted_at', null).gte('period', shift(statement.from, -45)).lte('period', statement.to)) as { id: number; payee_id: number | null; category_id: number; location_id: number; period: string; paid_on: string | null; amount_due: string | null; amount_paid: string | null }[]
+  const billRows = must(await supabase.from('bills').select('id, payee_id, category_id, location_id, period, paid_on, amount_due, amount_paid, payment_ref')
+    .is('deleted_at', null).gte('period', shift(statement.from, -75)).lte('period', statement.to)) as { id: number; payee_id: number | null; category_id: number; location_id: number; period: string; paid_on: string | null; amount_due: string | null; amount_paid: string | null; payment_ref: string | null }[]
   const linkedBills = new Set(billRows.length ? (must(await supabase.from('transactions').select('bill_id').in('bill_id', billRows.map((b) => b.id)).is('deleted_at', null)) as { bill_id: number }[]).map((r) => r.bill_id) : [])
   const counterparts = (must(await supabase.from('transactions').select('id, dedupe_key, amount_rsd, currency').eq('kind', 'konverzija')
     .gte('booked_on', shift(statement.from, -10)).lte('booked_on', shift(statement.to, 10))) as { id: number; dedupe_key: string; amount_rsd: string; currency: string }[])
@@ -76,7 +76,7 @@ export async function prepareImport(bytes: Uint8Array): Promise<Review> {
   const mctx: MatchCtx = {
     cheques, counterparts,
     manual: manual.map((m) => ({ id: m.id, para: toPara(m.amount_rsd), card4: m.card_id ? card4.get(m.card_id) : null, date: m.booked_on })),
-    bills: billRows.map((b) => ({ ...b, para: toPara(b.amount_paid ?? b.amount_due), linked: linkedBills.has(b.id) })),
+    bills: billRows.map((b) => ({ ...b, ref: b.payment_ref, para: toPara(b.amount_paid ?? b.amount_due), linked: linkedBills.has(b.id) })),
   }
 
   const rows: ReviewRow[] = statement.txns.map((t) => {

@@ -67,3 +67,13 @@ describe('buildReport', () => {
     expect(r.totals.expense.cur).toBe(-lines.reduce((s, l) => s + l.amount, 0))
   })
 })
+
+describe('buildReport — prethodni mesec (PM)', () => {
+  it('poredi tekući mesec do danas sa istim delom prethodnog meseca', () => {
+    const r = buildReport([line({ amount: -50000 }), line({ day: '2026-11-10', amount: -40000 }), line({ day: '2026-11-20', amount: -9999 })], [], CATS, f, today)
+    expect(r.totals.expense).toMatchObject({ cur: 50000, pm: 40000, pmDelta: 10000, pmDeltaPct: 25 })
+  })
+  it('za YTD nema prethodnog perioda', () => {
+    expect(buildReport([line({})], [], CATS, { period: 'YTD', ref: '2026-12-12' }, today).periods.pm).toBeNull()
+  })
+})

@@ -21,6 +21,8 @@ import { HiddenCosts } from './HiddenCosts'
 import { DataStatus } from './DataStatus'
 import { DrillPanel } from './DrillPanel'
 import { exportXlsx } from './exportXlsx'
+import { buildMonthly } from './monthly'
+import { MonthlyTable } from './MonthlyTable'
 
 export function DashboardPage() {
   const [params, setParam] = useParamSetter()
@@ -52,7 +54,8 @@ export function DashboardPage() {
     const unsortedId = cats.find((c) => c.name === 'Za razvrstavanje')?.id
     const unsorted = filtered.filter((l) => l.category_id === unsortedId && inRange(l.day, cur)).length
     const unknown = report.groups.filter((g) => g.kind === 'gotovina' || g.kind === 'ostalo').reduce((s, g) => s + g.cols.cur, 0)
-    return { report, byLocation, kindOf, kindOnly, fx, filtered, unsorted, unknown }
+    const monthly = buildMonthly(data.data.expense, isAdmin ? data.data.income : [], kindOf, f, year, refDate)
+    return { report, byLocation, kindOf, kindOnly, fx, filtered, unsorted, unknown, monthly }
   }, [data.data, ref.data, f.period, f.ref, f.location, f.card, f.kind, isAdmin, today, asOf])
 
   const P = f.period === 'QTD' ? 'QTD' : f.period
@@ -97,6 +100,7 @@ export function DashboardPage() {
           {drill && <DrillPanel title={drill.name} onClose={() => setDrill(null)} lines={computed.filtered.filter((l) => l.category_id === drill.id
             && l.day >= isoDate(computed.report.periods.cur.from) && l.day <= isoDate(computed.report.periods.cur.to))} />}
           <ReportTable report={computed.report} onDrill={(id, name) => setDrill({ id, name })} />
+          <MonthlyTable rows={computed.monthly} year={year} showIncome={isAdmin} />
           <div className="grid gap-4 xl:grid-cols-2">
             <TrendChart expense={data.data.expense} income={data.data.income} kindOf={computed.kindOf} filters={f} refDate={refDate} showIncome={isAdmin} />
             <LocationCompare byLocation={computed.byLocation} locations={ref.data.locations} />

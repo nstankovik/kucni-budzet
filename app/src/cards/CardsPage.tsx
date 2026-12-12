@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRefData, type Card } from '../lib/refData'
 import { SelectField } from '../layout/Field'
+import { NewCardForm } from './newCard'
 
 function CardRow({ card, locations }: { card: Card; locations: { id: number; name: string }[] }) {
   const [loc, setLoc] = useState(card.default_location_id?.toString() ?? '')
@@ -30,10 +31,19 @@ function CardRow({ card, locations }: { card: Card; locations: { id: number; nam
 
 export function CardsPage() {
   const ref = useRefData()
+  const [added, setAdded] = useState<string | null>(null)
   if (!ref.data) return null
   return (
-    <ul className="card divide-y divide-slate-100" aria-label="Kartice">
-      {ref.data.cards.map((c) => <CardRow key={c.id} card={c} locations={ref.data!.locations} />)}
-    </ul>
+    <>
+      <ul className="card divide-y divide-slate-100" aria-label="Kartice">
+        {ref.data.cards.map((c) => <CardRow key={c.id} card={c} locations={ref.data!.locations} />)}
+      </ul>
+      <section aria-label="Dodaj karticu" className="card mt-4 p-4">
+        <h2 className="mb-3 font-medium">Nova kartica</h2>
+        <NewCardForm existing={ref.data.cards.map((c) => c.last4)} locations={ref.data.locations}
+          onAdded={(c) => { setAdded(`Dodata kartica …${c.last4}.`); void ref.reload() }} />
+        {added && <p role="status" className="mt-2 text-sm text-emerald-800">{added}</p>}
+      </section>
+    </>
   )
 }
