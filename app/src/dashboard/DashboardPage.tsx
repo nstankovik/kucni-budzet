@@ -91,18 +91,18 @@ export function DashboardPage() {
       {computed && !data.loading && ref.data && data.data && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            {isAdmin && <Kpi name="Prihodi" value={computed.report.totals.income.cur} note={`${P} PY ${(computed.report.totals.income.py / 100).toLocaleString('sr-Latn-RS')}`} pct={computed.report.totals.income.deltaPct} goodWhenUp />}
+            {isAdmin && <Kpi name="Prihodi" value={computed.report.totals.income.cur} note={`${P} SPLY ${(computed.report.totals.income.py / 100).toLocaleString('sr-Latn-RS')}`} pct={computed.report.totals.income.deltaPct} goodWhenUp />}
             <Kpi name="Rashodi" value={computed.report.totals.expense.cur} note={`YTD ${(computed.report.totals.expense.ytd / 100).toLocaleString('sr-Latn-RS', { maximumFractionDigits: 0 })}`} pct={computed.report.totals.expense.deltaPct} />
             {isAdmin && <Kpi name="Rezultat" value={computed.report.totals.result.cur} note="prihodi − rashodi" pct={computed.report.totals.result.deltaPct} goodWhenUp />}
             {isAdmin && <Kpi name="Stopa štednje" value={computed.report.totals.savingsRate.cur === null ? '—' : `${computed.report.totals.savingsRate.cur.toLocaleString('sr-Latn-RS')} %`} unit="" note={`YTD ${computed.report.totals.savingsRate.ytd?.toLocaleString('sr-Latn-RS') ?? '—'} %`} />}
             <Kpi name="Nepoznata potrošnja" value={computed.report.totals.expense.cur ? `${Math.round((computed.unknown / computed.report.totals.expense.cur) * 100)} %` : '—'} unit="" note="gotovina, čekovi, za razvrstavanje" />
             <Kpi name="Neplaćeni računi" value={data.data.unpaid.para} note={`${data.data.unpaid.count} računa`} />
           </div>
+          {isAdmin && <AccountBalances key={isoDate(asOf)} initialDay={isoDate(asOf)} />}
           {drill && <DrillPanel title={drill.name} onClose={() => setDrill(null)} lines={computed.filtered.filter((l) => l.category_id === drill.id
             && l.day >= isoDate(computed.report.periods.cur.from) && l.day <= isoDate(computed.report.periods.cur.to))} />}
           <ReportTable report={computed.report} onDrill={(id, name) => setDrill({ id, name })} />
           <MonthlyTable rows={computed.monthly} year={year} showIncome={isAdmin} />
-          {isAdmin && <AccountBalances key={isoDate(asOf)} initialDay={isoDate(asOf)} />}
           <div className="grid gap-4 xl:grid-cols-2">
             <TrendChart expense={data.data.expense} income={data.data.income} kindOf={computed.kindOf} filters={f} refDate={refDate} showIncome={isAdmin} />
             <LocationCompare byLocation={computed.byLocation} locations={ref.data.locations} />

@@ -95,7 +95,7 @@ test('izvoz u Excel daje iste redove kao tabela', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/)
   const wb = XLSX.readFile(await download.path())
   const rows = XLSX.utils.sheet_to_json<string[]>(wb.Sheets[wb.SheetNames[0]], { header: 1 })
-  expect(rows[0]).toEqual(['Stavka', 'MTD', 'MTD PY', 'Δ', 'Δ %', 'YTD', 'YTD PY', 'Δ', 'Δ %'])
+  expect(rows[0]).toEqual(['Stavka', 'MTD', 'MTD SPLY', 'Δ', 'Δ %', 'YTD', 'YTD SPLY', 'Δ', 'Δ %'])
   expect(rows.map((r) => r[0])).toContain('Hrana i domaćinstvo')
 })
 
