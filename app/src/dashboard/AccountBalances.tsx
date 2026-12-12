@@ -67,7 +67,7 @@ export function AccountBalances({ initialDay }: { initialDay: string }) {
             {rate != null && b.para != null && <p className="num text-xs text-slate-500">≈ {money(Math.round(b.para * rate), 'RSD')} (kurs {rate.toLocaleString('sr-Latn-RS', { maximumFractionDigits: 4 })})</p>}
             <p className={`mt-1 text-xs ${b.status === 'nepotpun' ? 'text-amber-700' : 'text-slate-500'}`}>
               {b.status === 'izvod' && `Prema izvodu br. ${b.statementNumber}.`}
-              {b.status === 'posle' && `Poslednje poznato stanje, sa izvoda br. ${b.statementNumber} od ${formatDate(b.asOf)}. Za kasnije promene uvezite novi izvod.`}
+              {b.status === 'posle' && `Poslednje poznato stanje, sa izvoda br. ${b.statementNumber} od ${formatDate(b.asOf)} Za kasnije promene uvezite novi izvod.`}
               {b.status === 'pre' && 'Za ovaj dan nema uvezenog izvoda.'}
               {b.status === 'nepotpun' && `Izvod br. ${b.statementNumber} nije uvezen u celosti (razlika ${money(b.diff!, a.currency)}); stanje može biti netačno. Ponovo uvezite izvod sa svim stavkama.`}
             </p>

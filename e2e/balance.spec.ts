@@ -34,7 +34,7 @@ test('stanje dinarskog i deviznog računa na izabrani dan', async ({ page }, inf
   await expect(account(page, 'Probni dinarski')).toContainText('44.000,00 RSD')
   await day.fill('2034-03-10')
   await expect(account(page, 'Probni dinarski')).toContainText('43.000,00 RSD')
-  await expect(account(page, 'Probni dinarski')).toContainText('Poslednje poznato stanje, sa izvoda br. 2 od 28.02.2034.')
+  await expect(account(page, 'Probni dinarski')).toContainText('Poslednje poznato stanje, sa izvoda br. 2 od 28.02.2034. Za kasnije')
   await day.fill('2033-12-31')
   await expect(account(page, 'Probni dinarski')).toContainText('Za ovaj dan nema uvezenog izvoda.')
 })
