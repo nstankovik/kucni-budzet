@@ -24,6 +24,7 @@ import { exportXlsx } from './exportXlsx'
 import { buildMonthly } from './monthly'
 import { MonthlyTable } from './MonthlyTable'
 import { AccountBalances } from './AccountBalances'
+import { activeCards } from './activeCards'
 
 export function DashboardPage() {
   const [params, setParam] = useParamSetter()
@@ -59,6 +60,8 @@ export function DashboardPage() {
     return { report, byLocation, kindOf, kindOnly, fx, filtered, unsorted, unknown, monthly }
   }, [data.data, ref.data, f.period, f.ref, f.location, f.card, f.kind, isAdmin, today, asOf])
 
+  // Samo kartice sa potrošnjom u izabranoj godini (izabrana kartica ostaje u filteru).
+  const cards = useMemo(() => (ref.data && data.data ? activeCards(ref.data.cards, data.data.expense, year, f.card) : ref.data?.cards ?? []), [ref.data, data.data, year, f.card])
   const P = f.period === 'QTD' ? 'QTD' : f.period
   return (
     <>
@@ -80,7 +83,7 @@ export function DashboardPage() {
           <option value="">Sve</option>{ref.data?.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </SelectField>
         <SelectField label="Kartica" value={f.card ?? ''} onChange={(e) => setParam('kartica', e.target.value)}>
-          <option value="">Sve</option>{ref.data?.cards.map((c) => <option key={c.id} value={c.id}>{cardLabel(c)}</option>)}
+          <option value="">Sve</option>{cards.map((c) => <option key={c.id} value={c.id}>{cardLabel(c)}</option>)}
         </SelectField>
         <SelectField label="Način plaćanja" value={f.kind ?? ''} onChange={(e) => setParam('nacin', e.target.value)}>
           <option value="">Svi</option>{Object.entries(PAY_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -107,8 +110,8 @@ export function DashboardPage() {
             <TrendChart expense={data.data.expense} income={data.data.income} kindOf={computed.kindOf} filters={f} refDate={refDate} showIncome={isAdmin} />
             <LocationCompare byLocation={computed.byLocation} locations={ref.data.locations} />
           </div>
-          <CardBreakdown lines={computed.filtered} cards={ref.data.cards} categories={ref.data.categories} cur={computed.report.periods.cur} />
-          <Matrix byLocation={computed.byLocation} locations={ref.data.locations} lines={computed.kindOnly} cards={ref.data.cards} cur={computed.report.periods.cur} />
+          <CardBreakdown lines={computed.filtered} cards={cards} categories={ref.data.categories} cur={computed.report.periods.cur} />
+          <Matrix byLocation={computed.byLocation} locations={ref.data.locations} lines={computed.kindOnly} cards={cards} cur={computed.report.periods.cur} />
           <div className="grid gap-4 md:grid-cols-2">
             <HiddenCosts report={computed.report} fx={computed.fx} />
             <DataStatus ytd={computed.report.periods.ytd} today={asOf} coverage={data.data.coverage} unsorted={computed.unsorted} outstandingCheques={data.data.outstandingCheques} />
