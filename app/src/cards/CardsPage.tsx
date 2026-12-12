@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRefData, type Card } from '../lib/refData'
-import { SelectField } from '../layout/Field'
-import { NewCardForm } from './newCard'
+import { SelectField, TextField } from '../layout/Field'
+import { BRANDS, NewCardForm } from './newCard'
 
 function CardRow({ card, locations }: { card: Card; locations: { id: number; name: string }[] }) {
   const [loc, setLoc] = useState(card.default_location_id?.toString() ?? '')
+  const [holder, setHolder] = useState(card.holder_name)
+  const [brand, setBrand] = useState(card.brand)
   const [status, setStatus] = useState<string | null>(null)
   async function save() {
-    const { error } = await supabase.from('cards').update({ default_location_id: loc ? Number(loc) : null }).eq('id', card.id)
+    if (!holder.trim()) { setStatus('Upišite vlasnika.'); return }
+    const { error } = await supabase.from('cards').update({ default_location_id: loc ? Number(loc) : null, holder_name: holder.trim(), brand }).eq('id', card.id)
     setStatus(error ? error.message : 'Sačuvano')
   }
   return (
@@ -17,7 +20,11 @@ function CardRow({ card, locations }: { card: Card; locations: { id: number; nam
         <p className="font-medium">{card.brand} …{card.last4}</p>
         <p className="text-xs text-slate-500">{card.holder_name}</p>
       </div>
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <TextField label="Vlasnik" value={holder} onChange={(e) => { setHolder(e.target.value); setStatus(null) }} />
+        <SelectField label="Vrsta" value={brand} onChange={(e) => { setBrand(e.target.value); setStatus(null) }}>
+          {[...new Set([brand, ...BRANDS])].map((b) => <option key={b}>{b}</option>)}
+        </SelectField>
         <SelectField label="Podrazumevana lokacija" value={loc} onChange={(e) => { setLoc(e.target.value); setStatus(null) }}>
           <option value="">—</option>
           {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}

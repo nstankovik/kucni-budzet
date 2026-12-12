@@ -69,3 +69,13 @@ describe('checkTotals', () => {
     expect(checkTotals({ ...s, closing: 950000 })).toEqual({ ok: false, diff: 8500 })
   })
 })
+
+describe('parseDinarski — maskirana kartica', () => {
+  it('oznaka bez cifara (****) ostaje kartična stavka, ali bez broja kartice', () => {
+    const s = parseDinarski(dinarski({ ...base, closing: '9,415.00', entries: [
+      { rb: 1, date: '02.02.31', label: 'Kartica : ****', amount: '585.00', balance: '9,415.00', lines: ['PRIMER MARKET'], rekl: '9-9' },
+    ] }))
+    expect(s.txns[0].kind).toBe('kartica')
+    expect(s.txns[0].card4).toBeUndefined()
+  })
+})

@@ -61,7 +61,7 @@ export function parseDinarski(lines: Line[]): ParsedStatement {
   const txns = drafts.map(({ t, rest, label }) => {
     const value = label.split(':').slice(1).join(':').trim()
     let kind: TxKind = 'ostalo'
-    if (label.startsWith('Kartica')) { kind = 'kartica'; t.card4 = value.slice(-4); t.counterparty = rest[0] }
+    if (label.startsWith('Kartica')) { kind = 'kartica'; const last = value.slice(-4); if (/^\d{4}$/.test(last)) t.card4 = last; t.counterparty = rest[0] }
     else if (label.startsWith('Nalog')) { kind = 'nalog'; t.nalog = value; t.counterparty = rest[0]; t.description = rest.slice(1).join(' ') || undefined }
     else {
       t.description = rest.join(' ') || undefined

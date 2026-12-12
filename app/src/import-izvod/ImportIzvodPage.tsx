@@ -9,6 +9,7 @@ import { formatDate } from '../lib/dates'
 import { commitImport, prepareImport, type CommitSummary, type Review, type ReviewRow } from './commitImport'
 import { matchesFilter, ReviewTable, type Filter } from './ReviewTable'
 import { NewCardForm } from '../cards/newCard'
+import { readBatch, runBatch, type BatchItem } from './batch'
 import { unknownCards } from '../cards/cardRules'
 
 const FILTERS: [Filter, string][] = [['svi', 'Svi'], ['novo', 'Novo'], ['spojeno', 'Spojeno'], ['razvrstavanje', 'Za razvrstavanje'], ['lokacija', 'Proveri lokaciju'], ['postoji', 'Već postoji'], ['vise', 'Više kandidata']]
@@ -22,8 +23,28 @@ export function ImportIzvodPage() {
   const [done, setDone] = useState<CommitSummary | null>(null)
   const unknownId = ref.data?.categories.find((c) => c.name === 'Za razvrstavanje')?.id
 
+  const [batch, setBatch] = useState<BatchItem[] | null>(null)
+  const [batchDone, setBatchDone] = useState<string | null>(null)
+  async function pickMany(list: FileList | null) {
+    if (!list?.length) return
+    if (list.length === 1) { void pick(list[0]); return }
+    setBusy(true); setError(null); setReview(null); setDone(null); setBatchDone(null)
+    try { setBatch(await readBatch(await Promise.all([...list].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))))) }
+    catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
+  async function confirmBatch() {
+    if (!batch) return
+    setBusy(true); setError(null)
+    try {
+      const { newCards } = await runBatch(batch, (i, p) => setBatch((b) => (b ? b.map((x, j) => (j === i ? { ...x, ...p } : x)) : b)))
+      setBatchDone(newCards.length ? `Dodate kartice sa izvoda: ${newCards.map((c) => `…${c}`).join(', ')}. Upišite vlasnike u Podešavanja → Kartice.` : '')
+      void ref.reload()
+    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+  }
+
   async function pick(file: File | undefined) {
     if (!file) return
+    setBatch(null); setBatchDone(null)
     setBusy(true); setError(null); setReview(null); setDone(null); setFilter('svi')
     try { setReview(await prepareImport(new Uint8Array(await file.arrayBuffer()))) } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
@@ -40,9 +61,10 @@ export function ImportIzvodPage() {
       <PageHeader title="Uvoz izvoda" subtitle="AIK Banka, PDF (dinarski ili devizni). Izvod se čita na vašem uređaju; u bazu idu samo potvrđene stavke." />
       <div className="card mb-4 p-4">
         <label htmlFor="pdf" className="label">PDF izvod</label>
-        <input id="pdf" type="file" accept="application/pdf" className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-brand-800"
-          onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-        <p className="mt-3 text-xs text-slate-500">Istorija računa iz tabele? <Link to="/uvoz/excel" className="font-medium text-brand-700 underline">Uvoz iz Excel-a (Računi.xlsx)</Link></p>
+        <input id="pdf" type="file" multiple accept="application/pdf" className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-brand-800"
+          onChange={(e) => { void pickMany(e.target.files); e.target.value = '' }} />
+        <p className="mt-2 text-xs text-slate-500">Možete izabrati i više izvoda odjednom (npr. celu godinu): uvoze se redom, po periodu.</p>
+        <p className="mt-1 text-xs text-slate-500">Istorija računa iz tabele? <Link to="/uvoz/excel" className="font-medium text-brand-700 underline">Uvoz iz Excel-a (Računi.xlsx)</Link></p>
       </div>
       {busy && <Spinner />}
       {error && <p role="alert" className="card mb-4 border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
@@ -51,6 +73,34 @@ export function ImportIzvodPage() {
           Uvezeno: {done.inserted} novih, {done.merged} spojeno sa postojećim, {done.skipped} preskočeno.{' '}
           <Link to="/racuni/uskladjivanje" className="font-medium underline">Usklađivanje računa</Link> · <Link to="/" className="font-medium underline">Početna</Link>
         </div>
+      )}
+      {batch && (
+        <section aria-label="Više izvoda" className="card mb-4 overflow-x-auto p-4">
+          <h2 className="mb-2 font-medium">Izabrano izvoda: {batch.length}</h2>
+          <table className="w-full text-sm" aria-label="Izvodi za uvoz">
+            <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="py-1 pr-3">Račun</th><th className="pr-3">Br.</th><th className="pr-3">Period</th><th className="pr-3 text-right">Stavki</th><th>Stanje</th></tr></thead>
+            <tbody>{batch.map((b, i) => (
+              <tr key={i} className="border-t border-slate-100">
+                <td className="py-1.5 pr-3">{b.currency ? (b.currency === 'RSD' ? 'Dinarski' : `Devizni (${b.currency})`) : b.name}</td>
+                <td className="pr-3">{b.number ?? ''}</td>
+                <td className="pr-3">{b.from ? `${formatDate(b.from)} – ${formatDate(b.to)}` : ''}</td>
+                <td className="num pr-3 text-right">{b.count ?? ''}</td>
+                <td className={b.state === 'greska' ? 'text-red-700' : b.state === 'uvezeno' ? 'text-emerald-800' : 'text-slate-600'}>
+                  {{ ceka: 'Čeka', radi: 'Uvozi se…', uvezeno: `Uvezeno (${b.message})`, postoji: 'Već uvezen', greska: b.message }[b.state]}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            {batch.some((b) => b.state === 'ceka') && <button type="button" className="btn-primary" disabled={busy} onClick={confirmBatch}>Uvezi sve ({batch.filter((b) => b.state === 'ceka').length})</button>}
+            <span className="text-sm text-slate-500">Stavke se razvrstavaju po pravilima; one koje već postoje se preskaču. Izvod čiji se zbir ne slaže se ne uvozi.</span>
+          </div>
+          {batchDone !== null && !busy && (
+            <p role="status" className="mt-3 text-sm text-emerald-900">
+              Gotovo: uvezeno {batch.filter((b) => b.state === 'uvezeno').length}, već uvezeno {batch.filter((b) => b.state === 'postoji').length}, sa greškom {batch.filter((b) => b.state === 'greska').length}. {batchDone}
+            </p>
+          )}
+        </section>
       )}
       {review && s && (
         <>
