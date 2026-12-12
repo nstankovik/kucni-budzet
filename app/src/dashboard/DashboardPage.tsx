@@ -23,6 +23,7 @@ import { DrillPanel } from './DrillPanel'
 import { exportXlsx } from './exportXlsx'
 import { buildMonthly } from './monthly'
 import { MonthlyTable } from './MonthlyTable'
+import { AccountBalances } from './AccountBalances'
 
 export function DashboardPage() {
   const [params, setParam] = useParamSetter()
@@ -101,6 +102,7 @@ export function DashboardPage() {
             && l.day >= isoDate(computed.report.periods.cur.from) && l.day <= isoDate(computed.report.periods.cur.to))} />}
           <ReportTable report={computed.report} onDrill={(id, name) => setDrill({ id, name })} />
           <MonthlyTable rows={computed.monthly} year={year} showIncome={isAdmin} />
+          {isAdmin && <AccountBalances key={isoDate(asOf)} initialDay={isoDate(asOf)} />}
           <div className="grid gap-4 xl:grid-cols-2">
             <TrendChart expense={data.data.expense} income={data.data.income} kindOf={computed.kindOf} filters={f} refDate={refDate} showIncome={isAdmin} />
             <LocationCompare byLocation={computed.byLocation} locations={ref.data.locations} />
