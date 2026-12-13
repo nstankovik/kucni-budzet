@@ -48,11 +48,26 @@ test('filteri menjaju brojeve i čuvaju se u adresi', async ({ page }) => {
   expect(page.url()).toContain(`kartica=${dina}`)
 })
 
-test('klik na zbir kategorije vodi na njene transakcije za isti period, sa istim zbirom', async ({ page }) => {
+test('jedan klik na zbir kategorije prikazuje stavke iznad izveštaja, bez izmena', async ({ page }) => {
   await login(page, 'negovan')
   await page.goto(URL_MAR)
   const hrana = await expenseSum(`and category_id = (select id from categories where name='Hrana i domaćinstvo')`)
-  await page.getByRole('link', { name: `Hrana i domaćinstvo MTD: ${fmt(hrana)}` }).click()
+  await page.getByRole('button', { name: `Hrana i domaćinstvo MTD: ${fmt(hrana)}` }).click()
+  const panel = page.getByRole('region', { name: 'Pregled stavki' })
+  await expect(panel).toContainText(`ukupno ${fmt(hrana)} RSD`)
+  await expect(panel.getByRole('table', { name: 'Stavke iznosa' }).locator('tbody tr')).toHaveCount(2)
+  await expect(panel.getByRole('combobox')).toHaveCount(0)
+  await expect(panel.getByRole('checkbox')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/\?/)
+  await panel.getByRole('button', { name: 'Zatvori pregled' }).click()
+  await expect(panel).toHaveCount(0)
+})
+
+test('dupli klik na zbir kategorije vodi na njene transakcije za isti period, sa istim zbirom', async ({ page }) => {
+  await login(page, 'negovan')
+  await page.goto(URL_MAR)
+  const hrana = await expenseSum(`and category_id = (select id from categories where name='Hrana i domaćinstvo')`)
+  await page.getByRole('button', { name: `Hrana i domaćinstvo MTD: ${fmt(hrana)}` }).dblclick()
   await expect(page).toHaveURL(/\/transakcije\?od=\d{4}-\d{2}-01&do=.*kategorija=\d+/)
   await expect(page.getByRole('region', { name: 'Iz izveštaja' })).toContainText('Hrana i domaćinstvo')
   await expect(page.getByText(`rashodi ${fmt(hrana)} RSD`)).toBeVisible()
@@ -60,12 +75,14 @@ test('klik na zbir kategorije vodi na njene transakcije za isti period, sa istim
   await expect(page.getByRole('region', { name: 'Iz izveštaja' })).toHaveCount(0)
 })
 
-test('klik na zbir grupe vodi na sve kategorije te grupe', async ({ page }) => {
+test('zbir grupe: klik daje pregled svih kategorija grupe, link vodi na Transakcije', async ({ page }) => {
   await login(page, 'negovan')
   await page.goto(URL_MAR)
-  await page.getByRole('link', { name: /^Varijabilni OPEX MTD: / }).click()
+  await page.getByRole('button', { name: /^Varijabilni OPEX MTD: / }).click()
+  const panel = page.getByRole('region', { name: 'Pregled stavki' })
+  await expect(panel).toContainText('Varijabilni OPEX')
+  await panel.getByRole('link', { name: 'Otvori u Transakcijama' }).click()
   await expect(page).toHaveURL(/grupa=opex_varijabilni/)
-  await expect(page.getByRole('region', { name: 'Iz izveštaja' })).toContainText('Varijabilni OPEX')
 })
 
 test('prebacivanje troška se odmah vidi po lokaciji', async ({ page }) => {
@@ -137,4 +154,19 @@ test('dashboard sa godinu dana podataka osvežava filtere za manje od 2 s', asyn
   const vranje = Number((await q(`select -sum(amount_rsd)::numeric s from v_expense_lines where location_id = 2 and day between '2028-01-01' and '2028-12-31'`))[0].s)
   await expect(kpi(page, 'Rashodi')).toContainText(fmt(vranje))
   expect(Date.now() - start).toBeLessThan(2000)
+})
+
+test('izvoz liste transakcija u Excel daje iste stavke kao lista', async ({ page }) => {
+  await login(page, 'negovan')
+  await page.goto('/transakcije?mesec=2027-03')
+  const header = page.getByText(/\d+ stavki · rashodi/)
+  await expect(header).toBeVisible()
+  const count = Number((await header.textContent())!.match(/(\d+) stavki/)![1])
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Izvoz u Excel' }).click()
+  const file = await (await download).path()
+  const XLSX = createRequire(import.meta.url)('xlsx') as typeof import('xlsx')
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(XLSX.readFile(file).Sheets['Transakcije'], { header: 1 })
+  expect(rows[0]).toEqual(['Datum', 'Naziv', 'Primalac / prodavac (sa izvoda)', 'Opis', 'Kategorija', 'Lokacija', 'Kartica', 'Način', 'Vrsta', 'Iznos (RSD)', 'Iznos u valuti', 'Valuta'])
+  expect(rows).toHaveLength(count + 1)
 })

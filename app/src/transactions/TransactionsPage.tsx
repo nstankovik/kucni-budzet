@@ -11,6 +11,7 @@ import { useRole } from '../auth/useRole'
 import { listTransactions, makeRule, setLocation, type Tx } from './api'
 import { TransactionDetail } from './TransactionDetail'
 import { BulkMove } from './BulkMove'
+import { exportTxXlsx } from './exportRows'
 
 const KINDS: Record<string, string> = { kartica: 'Kartica', nalog: 'Nalog', cek: 'Ček', naknada: 'Naknada', konverzija: 'Konverzija', rucno: 'Ručno' }
 type Offer = { name: string; location_id?: number; category_id?: number }
@@ -53,9 +54,13 @@ export function TransactionsPage() {
   }
 
   const expenses = (list.data ?? []).filter((t) => t.class === 'expense').reduce((s, t) => s + toPara(t.amount_rsd), 0)
+  const income = (list.data ?? []).filter((t) => t.class === 'income').reduce((s, t) => s + toPara(t.amount_rsd), 0)
   return (
     <>
-      <PageHeader title="Transakcije" subtitle={list.data ? `${list.data.length} stavki · rashodi ${formatRSD(-expenses)} RSD` : undefined} />
+      <PageHeader title="Transakcije"
+        subtitle={list.data ? `${list.data.length} stavki · rashodi ${formatRSD(-expenses)} RSD${income ? ` · prihodi ${formatRSD(income)} RSD` : ''}` : undefined}
+        actions={<button type="button" className="btn-ghost" disabled={!list.data?.length || !ref.data}
+          onClick={() => ref.data && list.data && exportTxXlsx(list.data, ref.data, `transakcije-${fromReport ? `${f.from}_${f.to}` : f.month}.xlsx`)}>Izvoz u Excel</button>} />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <TextField label="Mesec" type="month" value={f.month} onChange={(e) => { clearReport(); setParam('mesec', e.target.value) }} />
         <SelectField label="Lokacija" value={f.location} onChange={(e) => setParam('lokacija', e.target.value)}>

@@ -1,9 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useParamSetter } from '../lib/useParamSetter'
 import { useAuth } from '../auth/AuthProvider'
 import { useAsync } from '../lib/useAsync'
 import { useRefData } from '../lib/refData'
-import { isoDate, period } from '../lib/dates'
+import { formatDate, isoDate, period } from '../lib/dates'
 import { cardLabel } from '../lib/labels'
 import { PageHeader } from '../layout/PageHeader'
 import { SelectField, TextField, ErrorText } from '../layout/Field'
@@ -12,7 +12,9 @@ import { buildReport, passes } from './report'
 import { filtersFromParams, PAY_KINDS } from './filters'
 import { loadDashboard } from './data'
 import { Kpi } from './Kpi'
-import { ReportTable } from './ReportTable'
+import { ReportTable, type Pick_ } from './ReportTable'
+import { ReportDetail } from './ReportDetail'
+import { detailLines } from './detailLines'
 import { TrendChart } from './TrendChart'
 import { LocationCompare } from './LocationCompare'
 import { CardBreakdown } from './CardBreakdown'
@@ -54,13 +56,15 @@ export function DashboardPage() {
     const fxRows = data.data.fx.filter((x) => (!f.location || x.location_id === f.location) && (!f.card || x.card_id === f.card))
     const fx = isAdmin ? { cur: fxRows.filter((x) => inRange(x.day, cur)).reduce((s, x) => s + x.para, 0), ytd: fxRows.filter((x) => inRange(x.day, ytd)).reduce((s, x) => s + x.para, 0) } : null
     const filtered = data.data.expense.filter((l) => passes(l, f, kindOf))
+    const incomeFiltered = data.data.income.filter((l) => passes(l, f, kindOf))
     const unsortedId = cats.find((c) => c.name === 'Za razvrstavanje')?.id
     const unsorted = filtered.filter((l) => l.category_id === unsortedId && inRange(l.day, cur)).length
     const unknown = report.groups.filter((g) => g.kind === 'gotovina' || g.kind === 'ostalo').reduce((s, g) => s + g.cols.cur, 0)
     const monthly = buildMonthly(data.data.expense, isAdmin ? data.data.income : [], kindOf, f, year, refDate)
-    return { report, byLocation, kindOf, kindOnly, fx, filtered, unsorted, unknown, monthly }
+    return { report, byLocation, kindOf, kindOnly, fx, filtered, incomeFiltered, unsorted, unknown, monthly }
   }, [data.data, ref.data, f.period, f.ref, f.location, f.card, f.kind, isAdmin, today, asOf])
 
+  const [pick, setPick] = useState<Pick_ | null>(null)
   // Samo kartice sa potrošnjom u izabranoj godini (izabrana kartica ostaje u filteru).
   const cards = useMemo(() => (ref.data && data.data ? activeCards(ref.data.cards, data.data.expense, year, f.card) : ref.data?.cards ?? []), [ref.data, data.data, year, f.card])
   const P = f.period === 'QTD' ? 'QTD' : f.period
@@ -103,7 +107,12 @@ export function DashboardPage() {
             <Kpi name="Neplaćeni računi" value={data.data.unpaid.para} note={`${data.data.unpaid.count} računa`} />
           </div>
           {isAdmin && <AccountBalances key={isoDate(asOf)} initialDay={isoDate(asOf)} />}
-          <ReportTable report={computed.report} filters={f} />
+          {pick && ref.data && (() => {
+            const d = detailLines({ expense: computed.filtered, income: computed.incomeFiltered }, pick, pick.period, computed.kindOf)
+            return <ReportDetail title={pick.name} subtitle={`${pick.label}, ${formatDate(isoDate(pick.period.from))} – ${formatDate(isoDate(pick.period.to))}`}
+              lines={d.lines} total={d.total} income={d.income} href={pick.href} categories={ref.data.categories} locations={ref.data.locations} cards={ref.data.cards} onClose={() => setPick(null)} />
+          })()}
+          <ReportTable report={computed.report} filters={f} onPick={setPick} />
           <MonthlyTable rows={computed.monthly} year={year} showIncome={isAdmin} />
           <div className="grid gap-4 xl:grid-cols-2">
             <TrendChart expense={data.data.expense} income={data.data.income} kindOf={computed.kindOf} filters={f} refDate={refDate} showIncome={isAdmin} />

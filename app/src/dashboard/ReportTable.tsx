@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { drillHref } from './drill'
 import type { Filters } from './filters'
 import type { Period } from '../lib/dates'
@@ -9,7 +9,11 @@ import { Delta } from './Kpi'
 
 const pctText = (p: number | null) => (p === null ? '—' : `${p.toLocaleString('sr-Latn-RS')} %`)
 
-export function ReportTable({ report, filters }: { report: Report; filters: Pick<Filters, 'location' | 'card' | 'kind'> }) {
+export type Pick_ = { category?: number; group?: string; name: string; label: string; period: Period; href: string }
+
+export function ReportTable({ report, filters, onPick }: { report: Report; filters: Pick<Filters, 'location' | 'card' | 'kind'>; onPick: (p: Pick_) => void }) {
+  const navigate = useNavigate()
+  const timer = useRef<number | undefined>(undefined)
   const [tab, setTab] = useState<'cur' | 'ytd'>('cur')
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const P = report.periodKind
@@ -17,10 +21,17 @@ export function ReportTable({ report, filters }: { report: Report; filters: Pick
   const curCls = single || tab === 'cur' ? '' : 'hidden lg:table-cell'
   const ytdCls = single ? 'hidden' : tab === 'ytd' ? '' : 'hidden lg:table-cell'
   type Target = { category?: number; group?: string; name: string } | null
-  const amount = (t: Target, value: number, p: Period, label: string, muted = false) => (t && value !== 0
-    ? <Link to={drillHref({ category: t.category, group: t.group, period: p, filters })} aria-label={`${t.name} ${label}: ${formatRSD(value)}`}
-        className={`num underline-offset-2 hover:underline ${muted ? 'text-slate-500' : 'text-brand-700'}`}>{formatRSD(value)}</Link>
-    : formatRSD(value))
+  // Jedan klik: pregled stavki iznad izveštaja. Dupli klik: lista transakcija.
+  const amount = (t: Target, value: number, p: Period, label: string, muted = false) => {
+    if (!t || value === 0) return formatRSD(value)
+    const href = drillHref({ category: t.category, group: t.group, period: p, filters })
+    return (
+      <button type="button" aria-label={`${t.name} ${label}: ${formatRSD(value)}`} title="Klik: pregled stavki · dupli klik: Transakcije"
+        className={`num underline-offset-2 hover:underline ${muted ? 'text-slate-500' : 'text-brand-700'}`}
+        onClick={() => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => onPick({ ...t, label, period: p, href }), 250) }}
+        onDoubleClick={() => { window.clearTimeout(timer.current); navigate(href) }}>{formatRSD(value)}</button>
+    )
+  }
   const P2 = report.periods
   const cells = (c: Cols, goodWhenUp: boolean, t: Target = null) => (
     <>
