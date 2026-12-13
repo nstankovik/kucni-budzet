@@ -65,8 +65,13 @@ export function DashboardPage() {
   }, [data.data, ref.data, f.period, f.ref, f.location, f.card, f.kind, isAdmin, today, asOf])
 
   const [pick, setPick] = useState<Pick_ | null>(null)
-  // Samo kartice sa potrošnjom u izabranoj godini (izabrana kartica ostaje u filteru).
-  const cards = useMemo(() => (ref.data && data.data ? activeCards(ref.data.cards, data.data.expense, year, f.card) : ref.data?.cards ?? []), [ref.data, data.data, year, f.card])
+  // Samo kartice sa potrošnjom u izabranom periodu (izabrana kartica ostaje u filteru).
+  const cards = useMemo(() => {
+    if (!ref.data || !data.data || !computed) return ref.data?.cards ?? []
+    // Potrošnja u izabranom periodu, uz filtere lokacije i načina plaćanja (bez filtera kartice).
+    const lines = data.data.expense.filter((l) => passes(l, { ...f, card: undefined }, computed.kindOf))
+    return activeCards(ref.data.cards, lines, computed.report.periods.cur, f.card)
+  }, [ref.data, data.data, computed, f.card])
   const P = f.period === 'QTD' ? 'QTD' : f.period
   return (
     <>

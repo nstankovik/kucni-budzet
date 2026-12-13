@@ -10,7 +10,7 @@ test.beforeAll(async () => {
   await insertTx({ booked_on: '2035-03-10', amount: -1500, card_id: card, category_id: hrana, description: 'kartice-e2e' })
 })
 
-test('u godini bez potrošnje kartica se ne prikazuje u filteru ni u pregledu po kartici', async ({ page }) => {
+test('kartica bez potrošnje u izabranom periodu se ne prikazuje u filteru ni u pregledu po kartici', async ({ page }) => {
   await login(page, 'negovan')
   await page.goto('/?period=YTD&ref=2035-12-31')
   const filter = page.getByLabel('Kartica', { exact: true })
@@ -21,4 +21,11 @@ test('u godini bez potrošnje kartica se ne prikazuje u filteru ni u pregledu po
 
   await page.goto('/?period=YTD&ref=2036-12-31')
   await expect(filter.locator('option')).toHaveText(['Sve'])
+
+  // Isto važi za mesec: u martu 2035. ima potrošnje, u aprilu nema.
+  await page.goto('/?period=MTD&ref=2035-03-31')
+  await expect(filter.locator('option')).toHaveText(['Sve', /6429/])
+  await page.goto('/?period=MTD&ref=2035-04-30')
+  await expect(filter.locator('option')).toHaveText(['Sve'])
+  await expect(byCard).not.toContainText('6429')
 })
