@@ -45,3 +45,11 @@ describe('base', () => {
     expect(base('aik:rsd:1002263088264427-4')).toBe(base('aik:eur:1002263088264427/1'))
   })
 })
+
+describe('parseDevizni — zamena valuta preko e-bankinga', () => {
+  it('„kupoprodaja efektive“ je konverzija', () => {
+    const e = { ...otkup, opis: '/EB 31160890 - kupoprodaja efektive preko WEB-a-Prodaja 3,400.00 EUR po kursu 117.06' }
+    const s = parseDevizni(devizni({ opening: '1,000.00', closing: '900.00', entries: [e] }))
+    expect(s.txns[0].kind).toBe('konverzija')
+  })
+})

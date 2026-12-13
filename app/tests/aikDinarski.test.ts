@@ -79,3 +79,13 @@ describe('parseDinarski — maskirana kartica', () => {
     expect(s.txns[0].card4).toBeUndefined()
   })
 })
+
+describe('parseDinarski — zamena valuta preko e-bankinga', () => {
+  it('„kupoprodaja efektive“ je konverzija, ne prihod', () => {
+    const s = parseDinarski(dinarski({ ...base, closing: '16,983.65', entries: [
+      { rb: 1, date: '27.02.31', label: 'Prenos: 1357250588420073', amount: '-6,983.65', balance: '16,983.65',
+        lines: ['EB 31419938 - kupoprodaja efektive preko WEB-a Prodaja 6,983.65 RSD po kursu 116.39'], rekl: '1357250588420073-11' },
+    ] }))
+    expect(s.txns[0].kind).toBe('konverzija')
+  })
+})

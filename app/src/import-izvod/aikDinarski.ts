@@ -66,7 +66,7 @@ export function parseDinarski(lines: Line[]): ParsedStatement {
     else {
       t.description = rest.join(' ') || undefined
       if (label.startsWith('Ček')) { kind = 'cek'; t.chequeNumber = t.description?.match(/po ceku: (\d+)/)?.[1] ?? value }
-      else if (t.description?.includes('strane valute')) kind = 'konverzija'
+      else if (t.description && /strane valute|kupoprodaja efektive/i.test(t.description)) kind = 'konverzija'
       else if (t.description && (t.description.startsWith('Naknada') || t.description.includes('blankete'))) kind = 'naknada'
     }
     t.kind = kind

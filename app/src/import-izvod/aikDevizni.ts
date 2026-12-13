@@ -59,7 +59,7 @@ export function parseDevizni(lines: Line[]): ParsedStatement {
       cur.dedupeKey = `aik:eur:${cur.nalog}`
     } else if (text.startsWith('/')) {
       cur.description = text.slice(1).replace(/\s+/g, ' ').trim()
-      if (cur.description.includes('strane valute')) cur.kind = 'konverzija'
+      if (/strane valute|kupoprodaja efektive/i.test(cur.description)) cur.kind = 'konverzija'
       else if (cur.kind === 'kartica' || cur.kind === 'naknada') cur.counterparty = cur.description.split('\\')[0]
     }
   }
