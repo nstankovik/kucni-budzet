@@ -13,6 +13,7 @@ import { Spinner } from '../layout/Spinner'
 import { useAuth } from '../auth/AuthProvider'
 import { accountDigits, formatAccount, monthFromText, parseIpsQr } from './ipsQr'
 import { decodeQrFromFile } from './scanQr'
+import { CameraScanner } from './CameraScanner'
 import { linkBillsToStatement, type SavedBill } from './linkToStatement'
 
 type Payee = { id: number; name: string; account_number: string | null; default_category_id: number | null; default_location_id: number | null }
@@ -45,13 +46,25 @@ export function BillForm() {
     }) }).catch((e) => setError(e.message))
   }, [id])
 
+  const [camera, setCamera] = useState(false)
+  function fromCamera(text: string) {
+    setCamera(false); setError(null); setScanInfo(null)
+    if (!applyQr(text)) setError('Pročitan je QR kod, ali to nije nalog za plaćanje (NBS IPS).')
+  }
+
   async function scan(file: File | undefined) {
     if (!file) return
     setScanning(true); setError(null); setScanInfo(null)
     try {
       const text = await decodeQrFromFile(file)
-      const q = text ? parseIpsQr(text) : null
-      if (!q) { setError('Na slici nije pronađen QR kod za plaćanje (NBS IPS). Probajte bliže i oštrije, ili unesite podatke ručno.'); return }
+      if (!text) { setError('Na slici nije pronađen QR kod. Probajte „Skeniraj kamerom”, ili slikajte bliže i oštrije (QR preko pola kadra).'); return }
+      if (!applyQr(text)) setError('Pročitan je QR kod, ali to nije nalog za plaćanje (NBS IPS).')
+    } catch (err) { setError(`QR kod nije pročitan: ${(err as Error).message}`) } finally { setScanning(false) }
+  }
+
+  function applyQr(text: string): boolean {
+      const q = parseIpsQr(text)
+      if (!q) return false
       const known = payees.data?.find((p) => p.account_number && accountDigits(p.account_number) === q.account)
       if (known) { pickPayee(String(known.id)); setNewPayee(null) } else { setF((s) => ({ ...s, payee_id: '' })); setNewPayee({ name: q.name, account: q.account, model: q.model }) }
       setF((s) => ({ ...s,
@@ -59,7 +72,7 @@ export function BillForm() {
         note: q.purpose ?? s.note, payment_ref: q.reference ?? '',
         month: monthFromText(q.purpose) ?? s.month }))
       setScanInfo(`Učitano sa QR koda: ${known?.name ?? `${q.name} (novi primalac)`}${q.para != null ? `, ${formatRSD(q.para)} RSD` : ''}. Proverite i sačuvajte.`)
-    } catch (err) { setError(`QR kod nije pročitan: ${(err as Error).message}`) } finally { setScanning(false) }
+      return true
   }
 
   function pickPayee(value: string) {
@@ -103,12 +116,14 @@ export function BillForm() {
     <>
       <PageHeader title={id ? 'Izmena računa' : 'Nov račun'} />
       <div className="card mb-3 flex flex-wrap items-center gap-3 p-4">
-        <label className="btn-primary cursor-pointer">
-          {scanning ? 'Čitam…' : 'Skeniraj QR kod'}
-          <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label="Fotografija QR koda"
+        <button type="button" className="btn-primary" onClick={() => { setError(null); setCamera(true) }}>Skeniraj kamerom</button>
+        <label className="btn-ghost cursor-pointer">
+          {scanning ? 'Čitam…' : 'Izaberi sliku'}
+          <input type="file" accept="image/*" className="sr-only" aria-label="Fotografija QR koda"
             onChange={(e) => { void scan(e.target.files?.[0]); e.target.value = '' }} />
         </label>
-        <p className="text-sm text-slate-500">Na telefonu otvara kameru: slikajte QR kod na računu (IPS). Na računaru izaberite sliku ili sken.</p>
+        <p className="text-sm text-slate-500">„Skeniraj kamerom” čita QR kod uživo. „Izaberi sliku” učitava fotografiju ili sken računa.</p>
+        {camera && <CameraScanner onResult={fromCamera} onClose={() => setCamera(false)} />}
         {scanInfo && <p role="status" className="w-full text-sm text-emerald-800">{scanInfo}</p>}
       </div>
       <form onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-2">

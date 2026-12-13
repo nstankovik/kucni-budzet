@@ -10,6 +10,7 @@ import { commitImport, prepareImport, type CommitSummary, type Review, type Revi
 import { matchesFilter, ReviewTable, type Filter } from './ReviewTable'
 import { NewCardForm } from '../cards/newCard'
 import { readBatch, runBatch, type BatchItem } from './batch'
+import { UnconfirmedManual } from '../transactions/UnconfirmedManual'
 import { unknownCards } from '../cards/cardRules'
 
 const FILTERS: [Filter, string][] = [['svi', 'Svi'], ['novo', 'Novo'], ['spojeno', 'Spojeno'], ['razvrstavanje', 'Za razvrstavanje'], ['lokacija', 'Proveri lokaciju'], ['postoji', 'Već postoji'], ['vise', 'Više kandidata']]
@@ -21,6 +22,7 @@ export function ImportIzvodPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<CommitSummary | null>(null)
+  const [checked, setChecked] = useState<{ from: string; to: string } | null>(null)
   const unknownId = ref.data?.categories.find((c) => c.name === 'Za razvrstavanje')?.id
 
   const [batch, setBatch] = useState<BatchItem[] | null>(null)
@@ -28,7 +30,7 @@ export function ImportIzvodPage() {
   async function pickMany(list: FileList | null) {
     if (!list?.length) return
     if (list.length === 1) { void pick(list[0]); return }
-    setBusy(true); setError(null); setReview(null); setDone(null); setBatchDone(null)
+    setBusy(true); setError(null); setReview(null); setDone(null); setBatchDone(null); setChecked(null)
     try { setBatch(await readBatch(await Promise.all([...list].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))))) }
     catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
@@ -39,19 +41,21 @@ export function ImportIzvodPage() {
       const { newCards } = await runBatch(batch, (i, p) => setBatch((b) => (b ? b.map((x, j) => (j === i ? { ...x, ...p } : x)) : b)))
       setBatchDone(newCards.length ? `Dodate kartice sa izvoda: ${newCards.map((c) => `…${c}`).join(', ')}. Upišite vlasnike u Podešavanja → Kartice.` : '')
       void ref.reload()
+      const ok = batch.filter((b) => b.from && b.to)
+      if (ok.length) setChecked({ from: ok.map((b) => b.from!).sort()[0], to: ok.map((b) => b.to!).sort().at(-1)! })
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
 
   async function pick(file: File | undefined) {
     if (!file) return
     setBatch(null); setBatchDone(null)
-    setBusy(true); setError(null); setReview(null); setDone(null); setFilter('svi')
+    setBusy(true); setError(null); setReview(null); setDone(null); setChecked(null); setFilter('svi')
     try { setReview(await prepareImport(new Uint8Array(await file.arrayBuffer()))) } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   async function confirm() {
     if (!review) return
     setBusy(true); setError(null)
-    try { setDone(await commitImport(review)); setReview(null) } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+    try { const period = { from: review.statement.from, to: review.statement.to }; setDone(await commitImport(review)); setReview(null); setChecked(period) } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   const patch = (i: number, p: Partial<ReviewRow>) => setReview((r) => (r ? { ...r, rows: r.rows.map((row, j) => (j === i ? { ...row, ...p } : row)) } : r))
   const s = review?.statement
@@ -74,6 +78,7 @@ export function ImportIzvodPage() {
           <Link to="/racuni/uskladjivanje" className="font-medium underline">Usklađivanje računa</Link> · <Link to="/" className="font-medium underline">Početna</Link>
         </div>
       )}
+      {checked && !busy && !review && <UnconfirmedManual from={checked.from} to={checked.to} />}
       {batch && (
         <section aria-label="Više izvoda" className="card mb-4 overflow-x-auto p-4">
           <h2 className="mb-2 font-medium">Izabrano izvoda: {batch.length}</h2>

@@ -60,5 +60,5 @@ test('slika bez naloga za plaćanje daje jasnu poruku', async ({ page }) => {
   await login(page, 'jasmina')
   await page.goto('/racuni/novi')
   await page.getByLabel('Fotografija QR koda').setInputFiles(NO_QR)
-  await expect(page.getByRole('alert')).toContainText('Na slici nije pronađen QR kod za plaćanje')
+  await expect(page.getByRole('alert')).toContainText('Pročitan je QR kod, ali to nije nalog za plaćanje')
 })

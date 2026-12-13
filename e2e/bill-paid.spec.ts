@@ -45,6 +45,7 @@ test('filter prikazuje samo neplaćene račune izabranog meseca', async ({ page 
   await page.getByLabel('Zaduženje').fill('2.878')
   await page.getByLabel('Napomena').fill(`novembar ${info.project.name}`)
   await page.getByRole('button', { name: 'Sačuvaj' }).click()
+  await expect(page).toHaveURL(/\/racuni\?mesec=2026-11/)
   await page.getByLabel('Mesec').fill('2026-12')
   await page.getByLabel('Status').selectOption({ label: 'Neplaćen' })
   await expect(page.getByRole('listitem').filter({ hasText: `test ${info.project.name}` })).toHaveCount(0)
