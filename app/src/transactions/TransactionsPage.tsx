@@ -73,7 +73,7 @@ export function TransactionsPage() {
       </div>
       {fromReport && (
         <section aria-label="Iz izveštaja" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-brand-50 p-3 text-sm">
-          <p className="mr-auto">Iz izveštaja: <strong>{f.category ? ref.data?.categories.find((c) => String(c.id) === f.category)?.name : f.group ? KIND_LABEL[f.group] ?? f.group : 'sve kategorije'}</strong>, {formatDate(f.from)} – {formatDate(f.to)}.
+          <p className="mr-auto">Iz izveštaja: <strong>{f.category ? ref.data?.categories.find((c) => String(c.id) === f.category)?.name : f.group ? KIND_LABEL[f.group] ?? f.group : 'sve kategorije'}</strong>, {formatDate(f.from)} – {formatDate(f.to)}
             <span className="block text-xs text-slate-600">Računi bez uplate na izvodu i raspodela gotovine nisu transakcije, pa se ne vide u ovoj listi.</span></p>
           <button type="button" className="btn-ghost px-3 py-1.5" onClick={clearReport}>Prikaži ceo mesec</button>
         </section>
