@@ -1,25 +1,35 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { drillHref } from './drill'
+import type { Filters } from './filters'
+import type { Period } from '../lib/dates'
 import { formatRSD } from '../lib/money'
 import type { Cols, Report } from './report'
 import { Delta } from './Kpi'
 
 const pctText = (p: number | null) => (p === null ? '—' : `${p.toLocaleString('sr-Latn-RS')} %`)
 
-export function ReportTable({ report, onDrill }: { report: Report; onDrill: (categoryId: number, name: string) => void }) {
+export function ReportTable({ report, filters }: { report: Report; filters: Pick<Filters, 'location' | 'card' | 'kind'> }) {
   const [tab, setTab] = useState<'cur' | 'ytd'>('cur')
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const P = report.periodKind
   const single = P === 'YTD' // za YTD prvi blok je već YTD, pa se drugi ne ponavlja
   const curCls = single || tab === 'cur' ? '' : 'hidden lg:table-cell'
   const ytdCls = single ? 'hidden' : tab === 'ytd' ? '' : 'hidden lg:table-cell'
-  const cells = (c: Cols, goodWhenUp: boolean, first?: React.ReactNode) => (
+  type Target = { category?: number; group?: string; name: string } | null
+  const amount = (t: Target, value: number, p: Period, label: string, muted = false) => (t && value !== 0
+    ? <Link to={drillHref({ category: t.category, group: t.group, period: p, filters })} aria-label={`${t.name} ${label}: ${formatRSD(value)}`}
+        className={`num underline-offset-2 hover:underline ${muted ? 'text-slate-500' : 'text-brand-700'}`}>{formatRSD(value)}</Link>
+    : formatRSD(value))
+  const P2 = report.periods
+  const cells = (c: Cols, goodWhenUp: boolean, t: Target = null) => (
     <>
-      <td className={`num p-2 text-right ${curCls}`}>{first ?? formatRSD(c.cur)}</td>
-      <td className={`num p-2 text-right text-slate-500 ${curCls}`}>{formatRSD(c.py)}</td>
+      <td className={`num p-2 text-right ${curCls}`}>{amount(t, c.cur, P2.cur, P)}</td>
+      <td className={`num p-2 text-right text-slate-500 ${curCls}`}>{amount(t, c.py, P2.py, `${P} SPLY`, true)}</td>
       <td className={`num p-2 text-right ${curCls}`}>{formatRSD(c.delta)}</td>
       <td className={`num p-2 text-right ${curCls}`}><Delta pct={c.deltaPct} goodWhenUp={goodWhenUp} /></td>
-      <td className={`num p-2 text-right ${ytdCls}`}>{formatRSD(c.ytd)}</td>
-      <td className={`num p-2 text-right text-slate-500 ${ytdCls}`}>{formatRSD(c.ytdPy)}</td>
+      <td className={`num p-2 text-right ${ytdCls}`}>{amount(t, c.ytd, P2.ytd, 'YTD')}</td>
+      <td className={`num p-2 text-right text-slate-500 ${ytdCls}`}>{amount(t, c.ytdPy, P2.ytdPy, 'YTD SPLY', true)}</td>
       <td className={`num p-2 text-right ${ytdCls}`}>{formatRSD(c.ytdDelta)}</td>
       <td className={`num p-2 text-right ${ytdCls}`}><Delta pct={c.ytdDeltaPct} goodWhenUp={goodWhenUp} /></td>
     </>
@@ -57,15 +67,12 @@ export function ReportTable({ report, onDrill }: { report: Report; onDrill: (cat
                       <span aria-hidden className="w-3 text-slate-400">{open ? '▾' : '▸'}</span>{g.label}
                     </button>
                   </td>
-                  {cells(g.cols, income)}
+                  {cells(g.cols, income, { group: g.kind, name: g.label })}
                 </tr>,
                 ...(open ? g.rows.map((r) => (
                   <tr key={`${g.kind}-${r.category_id}`} className="border-t border-slate-100">
                     <td className="p-2 pl-7 text-slate-700">{r.name}</td>
-                    {cells(r.cols, income, income ? undefined : (
-                      <button type="button" aria-label={`${r.name}: ${formatRSD(r.cols.cur)}`} className="num text-brand-700 underline-offset-2 hover:underline"
-                        onClick={() => onDrill(r.category_id, r.name)}>{formatRSD(r.cols.cur)}</button>
-                    ))}
+                    {cells(r.cols, income, { category: r.category_id || undefined, group: r.category_id ? undefined : g.kind, name: r.name })}
                   </tr>
                 )) : []),
               ]

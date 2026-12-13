@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParamSetter } from '../lib/useParamSetter'
 import { useAsync } from '../lib/useAsync'
-import { useRefData } from '../lib/refData'
+import { KIND_LABEL, useRefData } from '../lib/refData'
 import { formatRSD, toPara } from '../lib/money'
 import { formatDate, isoDate } from '../lib/dates'
 import { cardLabel } from '../lib/labels'
@@ -22,8 +22,14 @@ export function TransactionsPage() {
   const f = {
     month: params.get('mesec') ?? isoDate(new Date()).slice(0, 7), location: params.get('lokacija') ?? '',
     card: params.get('kartica') ?? '', kind: params.get('nacin') ?? '', category: params.get('kategorija') ?? '',
+    from: params.get('od') ?? '', to: params.get('do') ?? '', group: params.get('grupa') ?? '',
   }
-  const list = useAsync(() => listTransactions(f), [f.month, f.location, f.card, f.kind, f.category])
+  // Iz izveštaja: period (od–do) i grupa troškova (sve kategorije te vrste).
+  const groupIds = f.group && ref.data ? ref.data.categories.filter((c) => c.kind === f.group).map((c) => c.id) : undefined
+  const waitGroup = !!f.group && !ref.data
+  const list = useAsync(async () => (waitGroup ? [] : listTransactions({ ...f, categoryIds: groupIds })), [f.month, f.location, f.card, f.kind, f.category, f.from, f.to, f.group, waitGroup])
+  const fromReport = !!(f.from && f.to)
+  function clearReport() { for (const k of ['od', 'do', 'grupa']) setParam(k, '') }
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [open, setOpen] = useState<number | null>(null)
   const [offer, setOffer] = useState<Offer | null>(null)
@@ -49,9 +55,9 @@ export function TransactionsPage() {
   const expenses = (list.data ?? []).filter((t) => t.class === 'expense').reduce((s, t) => s + toPara(t.amount_rsd), 0)
   return (
     <>
-      <PageHeader title="Transakcije" subtitle={list.data ? `${list.data.length} stavki · rashodi ${formatRSD(expenses)} RSD` : undefined} />
+      <PageHeader title="Transakcije" subtitle={list.data ? `${list.data.length} stavki · rashodi ${formatRSD(-expenses)} RSD` : undefined} />
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <TextField label="Mesec" type="month" value={f.month} onChange={(e) => setParam('mesec', e.target.value)} />
+        <TextField label="Mesec" type="month" value={f.month} onChange={(e) => { clearReport(); setParam('mesec', e.target.value) }} />
         <SelectField label="Lokacija" value={f.location} onChange={(e) => setParam('lokacija', e.target.value)}>
           <option value="">Sve</option>{ref.data?.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </SelectField>
@@ -65,6 +71,13 @@ export function TransactionsPage() {
           <option value="">Sve</option>{ref.data?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </SelectField>
       </div>
+      {fromReport && (
+        <section aria-label="Iz izveštaja" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-brand-50 p-3 text-sm">
+          <p className="mr-auto">Iz izveštaja: <strong>{f.category ? ref.data?.categories.find((c) => String(c.id) === f.category)?.name : f.group ? KIND_LABEL[f.group] ?? f.group : 'sve kategorije'}</strong>, {formatDate(f.from)} – {formatDate(f.to)}.
+            <span className="block text-xs text-slate-600">Računi bez uplate na izvodu i raspodela gotovine nisu transakcije, pa se ne vide u ovoj listi.</span></p>
+          <button type="button" className="btn-ghost px-3 py-1.5" onClick={clearReport}>Prikaži ceo mesec</button>
+        </section>
+      )}
       <ErrorText error={error ?? list.error} />
       {offer && (
         <section aria-label="Uvek ovako" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-brand-50 p-3 text-sm">

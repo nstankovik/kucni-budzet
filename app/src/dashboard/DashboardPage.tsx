@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useParamSetter } from '../lib/useParamSetter'
 import { useAuth } from '../auth/AuthProvider'
 import { useAsync } from '../lib/useAsync'
@@ -19,7 +19,6 @@ import { CardBreakdown } from './CardBreakdown'
 import { Matrix } from './Matrix'
 import { HiddenCosts } from './HiddenCosts'
 import { DataStatus } from './DataStatus'
-import { DrillPanel } from './DrillPanel'
 import { exportXlsx } from './exportXlsx'
 import { buildMonthly } from './monthly'
 import { MonthlyTable } from './MonthlyTable'
@@ -38,7 +37,6 @@ export function DashboardPage() {
   const year = refDate.getFullYear()
   const end = isoDate(period('YTD', refDate, new Date(year, 11, 31)).to)
   const data = useAsync(() => loadDashboard(`${year - 1}-01-01`, end, isAdmin), [year, end, isAdmin])
-  const [drill, setDrill] = useState<{ id: number; name: string } | null>(null)
 
 
   const computed = useMemo(() => {
@@ -102,9 +100,7 @@ export function DashboardPage() {
             <Kpi name="Neplaćeni računi" value={data.data.unpaid.para} note={`${data.data.unpaid.count} računa`} />
           </div>
           {isAdmin && <AccountBalances key={isoDate(asOf)} initialDay={isoDate(asOf)} />}
-          {drill && <DrillPanel title={drill.name} onClose={() => setDrill(null)} lines={computed.filtered.filter((l) => l.category_id === drill.id
-            && l.day >= isoDate(computed.report.periods.cur.from) && l.day <= isoDate(computed.report.periods.cur.to))} />}
-          <ReportTable report={computed.report} onDrill={(id, name) => setDrill({ id, name })} />
+          <ReportTable report={computed.report} filters={f} />
           <MonthlyTable rows={computed.monthly} year={year} showIncome={isAdmin} />
           <div className="grid gap-4 xl:grid-cols-2">
             <TrendChart expense={data.data.expense} income={data.data.income} kindOf={computed.kindOf} filters={f} refDate={refDate} showIncome={isAdmin} />

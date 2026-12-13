@@ -48,14 +48,24 @@ test('filteri menjaju brojeve i čuvaju se u adresi', async ({ page }) => {
   expect(page.url()).toContain(`kartica=${dina}`)
 })
 
-test('klik na zbir kategorije otvara stavke sa istim zbirom', async ({ page }) => {
+test('klik na zbir kategorije vodi na njene transakcije za isti period, sa istim zbirom', async ({ page }) => {
   await login(page, 'negovan')
   await page.goto(URL_MAR)
   const hrana = await expenseSum(`and category_id = (select id from categories where name='Hrana i domaćinstvo')`)
-  await page.getByRole('button', { name: `Hrana i domaćinstvo: ${fmt(hrana)}` }).click()
-  const panel = page.getByRole('region', { name: 'Stavke' })
-  await expect(panel).toContainText(`Ukupno ${fmt(hrana)}`)
-  await expect(panel.getByRole('listitem')).toHaveCount(2)
+  await page.getByRole('link', { name: `Hrana i domaćinstvo MTD: ${fmt(hrana)}` }).click()
+  await expect(page).toHaveURL(/\/transakcije\?od=\d{4}-\d{2}-01&do=.*kategorija=\d+/)
+  await expect(page.getByRole('region', { name: 'Iz izveštaja' })).toContainText('Hrana i domaćinstvo')
+  await expect(page.getByText(`rashodi ${fmt(hrana)} RSD`)).toBeVisible()
+  await page.getByRole('button', { name: 'Prikaži ceo mesec' }).click()
+  await expect(page.getByRole('region', { name: 'Iz izveštaja' })).toHaveCount(0)
+})
+
+test('klik na zbir grupe vodi na sve kategorije te grupe', async ({ page }) => {
+  await login(page, 'negovan')
+  await page.goto(URL_MAR)
+  await page.getByRole('link', { name: /^Varijabilni OPEX MTD: / }).click()
+  await expect(page).toHaveURL(/grupa=opex_varijabilni/)
+  await expect(page.getByRole('region', { name: 'Iz izveštaja' })).toContainText('Varijabilni OPEX')
 })
 
 test('prebacivanje troška se odmah vidi po lokaciji', async ({ page }) => {
