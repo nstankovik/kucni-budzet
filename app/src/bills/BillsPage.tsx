@@ -13,6 +13,7 @@ import { STATUS_LABEL } from './status'
 import { listBills, type Bill } from './api'
 import { softDelete } from '../lib/softDelete'
 import { useAuth } from '../auth/AuthProvider'
+import { ChecklistPanel } from './ChecklistPanel'
 
 const BADGE: Record<Bill['status'], string> = {
   neplacen: 'bg-amber-50 text-amber-800', delimicno: 'bg-orange-50 text-orange-800', placen: 'bg-emerald-50 text-emerald-800', preplata: 'bg-sky-50 text-sky-800',
@@ -37,10 +38,27 @@ export function BillsPage() {
   }
 
   const total = (list.data ?? []).reduce((s, b) => s + toPara(b.amount_due), 0)
+  const view = params.get('prikaz') === 'cek' ? 'cek' : 'lista'
+  const tabs = (
+    <div role="tablist" aria-label="Prikaz" className="mb-4 inline-flex rounded-lg border border-slate-200 p-0.5">
+      {([['lista', 'Lista računa'], ['cek', 'Ček lista']] as const).map(([k, label]) => (
+        <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setParam('prikaz', k === 'lista' ? '' : k)}
+          className={`rounded-md px-4 py-1.5 text-sm ${view === k ? 'bg-brand-600 text-white' : 'text-slate-600'}`}>{label}</button>
+      ))}
+    </div>
+  )
+  if (view === 'cek') return (
+    <>
+      <PageHeader title="Računi" subtitle="Ček lista: šta je plaćeno po lokaciji i mesecu" actions={<Link to="/racuni/novi" className="btn-primary">Nov račun</Link>} />
+      {tabs}
+      <ChecklistPanel month={month} onMonth={(m) => setParam('mesec', m)} />
+    </>
+  )
   return (
     <>
       <PageHeader title="Računi" actions={<><Link to="/racuni/uskladjivanje" className="btn-ghost">Usklađivanje</Link><Link to="/racuni/novi" className="btn-primary">Nov račun</Link></>}
         subtitle={list.data ? `${list.data.length} računa · zaduženje ${formatRSD(total)} RSD` : undefined} />
+      {tabs}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-md">
         <TextField label="Mesec" type="month" value={month} onChange={(e) => setParam('mesec', e.target.value)} />
         <SelectField label="Status" value={status} onChange={(e) => setParam('status', e.target.value)}>

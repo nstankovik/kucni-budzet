@@ -4,7 +4,7 @@ import { asPostgres, asRole, catId, inTx, makeAdmin, makeStatement, makeTx, make
 
 const TABLES = [
   'profiles', 'locations', 'categories', 'cards', 'payees', 'rules', 'bank_accounts', 'statements', 'statement_files',
-  'coverage_months', 'bills', 'cheques', 'transactions', 'transaction_splits', 'cash_allocations', 'audit_log',
+  'coverage_months', 'bills', 'cheques', 'transactions', 'transaction_splits', 'cash_allocations', 'audit_log', 'checklist_items',
 ]
 const VIEWS = ['v_expense_lines', 'v_income_lines']
 
@@ -314,5 +314,29 @@ describe('prikazi', () => {
     const by = Object.fromEntries(r.rows.map((x) => [x.location_id, Number(x.s)]))
     expect(by[1]).toBe(-15000)
     expect(by[2]).toBe(-5000)
+  }))
+})
+
+describe('ček lista', () => {
+  it('ima početne stavke za Valjevo i Vranje', () => inTx(async (c) => {
+    const r = await c.query(`select location_id, count(*)::int n from checklist_items where deleted_at is null group by 1 order by 1`)
+    expect(r.rows).toEqual([{ location_id: 1, n: 7 }, { location_id: 2, n: 5 }])
+  }))
+
+  it('članica čita stavke, ali ne može da ih dodaje ni menja', () => inTx(async (c) => {
+    const member = await makeUser(c)
+    await asRole(c, 'authenticated', member)
+    expect((await attempt(c, 'select id from checklist_items')).rowCount).toBe(12)
+    expect((await attempt(c, `insert into checklist_items (location_id, name, category_id) values (1, 'X', 1)`)).ok).toBe(false)
+    expect((await attempt(c, `update checklist_items set name = 'Y'`)).rowCount ?? 0).toBe(0)
+  }))
+
+  it('administrator dodaje i briše (meko) stavku', () => inTx(async (c) => {
+    const admin = await makeAdmin(c)
+    await asRole(c, 'authenticated', admin)
+    const ins = await attempt(c, `insert into checklist_items (location_id, name, category_id) values (2, 'Grejanje', $1) returning id`, [await catId(c, 'Grejanje')])
+    expect(ins.ok).toBe(true)
+    const id = (ins as { rows: { id: number }[] }).rows[0].id
+    expect((await attempt(c, `update checklist_items set deleted_at = now() where id = $1`, [id])).rowCount).toBe(1)
   }))
 })
