@@ -84,3 +84,23 @@ test('članica vidi ček listu bez dodavanja i brisanja redova', async ({ page }
   await expect(page.getByRole('form', { name: 'Dodaj red' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Obriši red/ })).toHaveCount(0)
 })
+
+test('račun unet kroz „Nov račun“ sam popunjava svoju stavku u ček listi', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'menja bazu; radi se jednom')
+  await login(page, 'negovan')
+  await page.goto('/racuni/novi')
+  await page.getByLabel('Kategorija').selectOption({ label: 'Grejanje' })
+  await page.getByLabel('Lokacija').selectOption({ label: 'Valjevo' })
+  await page.getByLabel('Mesec').fill('2031-05')
+  await page.getByLabel('Zaduženje').fill('6.210,00')
+  await page.getByLabel('Plaćeno', { exact: true }).fill('6.210,00')
+  await page.getByLabel('Datum plaćanja').fill('2031-05-12')
+  await page.getByRole('button', { name: 'Sačuvaj' }).click()
+  await expect(page).toHaveURL(/\/racuni\?mesec=2031-05/)
+
+  await page.goto('/racuni?prikaz=cek&mesec=2031-05')
+  const toplana = page.getByRole('listitem', { name: 'Toplana' })
+  await expect(toplana).toContainText('Plaćeno')
+  await expect(toplana.getByLabel('Plaćen iznos')).toHaveValue('6.210,00')
+  await expect(toplana.getByLabel('Datum')).toHaveValue('2031-05-12')
+})

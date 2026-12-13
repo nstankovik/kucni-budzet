@@ -177,3 +177,23 @@ describe('početni podaci', () => {
     expect(cards.rows).toEqual([{ last4: '1682', code: 'vranje' }, { last4: '6429', code: 'valjevo' }])
   }))
 })
+
+describe('ček lista: automatsko vezivanje računa', () => {
+  it('nov račun dobija stavku ček liste po lokaciji i kategoriji', () => inTx(async (c) => {
+    await asPostgres(c)
+    const r = await c.query(`insert into bills (category_id, location_id, period, amount_due, status, source)
+      values ((select id from categories where name='Grejanje'), 1, '2031-01-01', 5000, 'neplacen', 'rucno') returning checklist_item_id`)
+    const [item] = (await c.query(`select id from checklist_items where location_id = 1 and name = 'Toplana'`)).rows
+    expect(r.rows[0].checklist_item_id).toBe(item.id)
+  }))
+
+  it('promena lokacije prebacuje račun na stavku druge lokacije; bez stavke ostaje prazno', () => inTx(async (c) => {
+    await asPostgres(c)
+    const { rows: [b] } = await c.query(`insert into bills (category_id, location_id, period, amount_due, status, source)
+      values ((select id from categories where name='Voda'), 1, '2031-01-01', 900, 'neplacen', 'rucno') returning id`)
+    const { rows: [v] } = await c.query(`update bills set location_id = 2 where id = $1 returning checklist_item_id`, [b.id])
+    expect(v.checklist_item_id).toBe((await c.query(`select id from checklist_items where location_id = 2 and name = 'Voda'`)).rows[0].id)
+    const { rows: [z] } = await c.query(`update bills set location_id = 3 where id = $1 returning checklist_item_id`, [b.id])
+    expect(z.checklist_item_id).toBeNull()
+  }))
+})
