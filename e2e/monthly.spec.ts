@@ -34,6 +34,8 @@ test('izveštaj i mesečna analiza porede sa SPLY, bez prethodnog meseca', async
   await expect(table.getByRole('columnheader', { name: 'PM', exact: true })).toHaveCount(0)
   await expect(page.getByRole('table', { name: 'Mesečna analiza' }).getByRole('columnheader', { name: 'SPLY', exact: true })).toBeVisible()
   await expect(table.getByRole('row').filter({ hasText: 'Ukupno rashodi' })).toContainText('1.000,00')
+  await expect(page.getByRole('group', { name: 'Rashodi' })).toContainText('MTD SPLY 0')
+  await expect(page.getByRole('group', { name: 'Rezultat' })).toContainText('MTD SPLY 0')
 })
 
 test('članica vidi mesečnu analizu bez prihoda i rezultata', async ({ page }) => {
